@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Login Firebase</title>
+ <style>
+
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(135deg, #1a1a1a, #2c3e50, #3498db);
+  background-size: 300% 300%;
+  animation: gradientShift 10s ease infinite; 
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+}
+
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.container {
+  background: rgba(255, 255, 255, 0.08); 
+  padding: 40px 30px;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  width: 350px;
+  text-align: center;
+  backdrop-filter: blur(12px);
+  color: #fff;
+  opacity: 0;
+  transform: translateY(40px);
+  animation: fadeInUp 1.2s ease forwards; 
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+h2 {
+  margin-bottom: 20px;
+  font-size: 24px;
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+
+input, select {
+  width: 90%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 10px;
+  font-size: 14px;
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  outline: none;
+  transition: border 0.3s, background 0.3s;
+}
+input:focus, select:focus {
+  border-color: #3498db;
+  background: rgba(0,0,0,0.7);
+}
+
+button {
+  width: 90%;
+  padding: 12px;
+  margin-top: 16px;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  background: linear-gradient(135deg, #27ae60, #2ecc71);
+  color: #fff;
+  transition: transform 0.2s, background 0.3s;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+button:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #2ecc71, #27ae60);
+}
+
+.toggle { 
+  margin-top: 18px; 
+  cursor: pointer; 
+  color: #74b9ff; 
+  font-size: 14px; 
+  transition: color 0.3s;
+}
+.toggle:hover {
+  color: #a6d4ff;
+}
+
+.hidden { display: none; }
+</style>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, setDoc, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAc9Ci4KKE9HvkOotMit3YTHx1y0SOwC-Q",
+      authDomain: "licoreria-app-5d82b.firebaseapp.com",
+      projectId: "licoreria-app-5d82b",
+      storageBucket: "licoreria-app-5d82b.firebasestorage.app",
+      messagingSenderId: "880767387677",
+      appId: "1:880767387677:web:453f885262679bff705ef4",
+      measurementId: "G-LQVP3Q4VFH"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const stored = localStorage.getItem("user");
+        if (stored) {
+          const u = JSON.parse(stored);
+          if (u.rol === "admin") window.location.href = "menu_admin.html";
+          else if (u.rol === "gerente") window.location.href = "menu_gerente.html";
+        }
+      } catch(e){ /* no pasa nada */ }
+    });
+
+    window.toggleForms = () => {
+      document.getElementById("loginForm").classList.toggle("hidden");
+      document.getElementById("registerForm").classList.toggle("hidden");
+    }
+
+    // LOGIN
+    window.login = async () => {
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
+      if(!email || !password){ alert("Ingrese correo y contraseña"); return; }
+
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        // token (opcional almacenar)
+        const token = await user.getIdToken();
+        localStorage.setItem("firebaseToken", token);
+
+        // obtener doc del usuario por UID (NECESARIO: doc ID == UID)
+        const docRef = doc(db, "usuarios", user.uid);
+        const docSnap = await getDoc(docRef);
+
+        if(docSnap.exists()){
+          const userData = docSnap.data();
+          // guardamos uid para consultas futuras
+          const stored = { uid: user.uid, nombre: userData.nombre, sucursal: userData.sucursal, rol: userData.rol, email: userData.email };
+          localStorage.setItem("user", JSON.stringify(stored));
+
+          if(userData.rol === "admin") window.location.href = "menu_admin.html";
+          else if(userData.rol === "gerente") window.location.href = "menu_gerente.html";
+          else alert("Rol no reconocido");
+        } else {
+          alert("Usuario no encontrado en Firestore (asegúrate que el documento exista y su ID sea el UID).");
+        }
+      } catch (error) {
+        alert("Error en login: " + error.message);
+      }
+    }
+
+    // REGISTRO
+    window.register = async () => {
+      const nombre = document.getElementById("regNombre").value.trim();
+      const sucursal = document.getElementById("regSucursal").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+      const password = document.getElementById("regPassword").value.trim();
+      const rol = document.getElementById("regRol").value;
+
+      if(!nombre || !sucursal || !email || !password || !rol){
+        alert("Complete todos los campos");
+        return;
+      }
+
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        // Guardar profile en Firestore con ID = UID
+        await setDoc(doc(db, "usuarios", user.uid), {
+          nombre: nombre,
+          sucursal: sucursal,
+          email: email,
+          rol: rol
+        });
+
+        alert("Usuario registrado con éxito 🎉");
+        toggleForms();
+      } catch (error) {
+        alert("Error en registro: " + error.message);
+      }
+    }
+
+    // LOGOUT
+    window.logout = async () => {
+      try {
+        await signOut(auth);
+      } catch(e){}
+      localStorage.removeItem("user");
+      localStorage.removeItem("firebaseToken");
+      window.location.href = "index.html";
+    }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <!-- LOGIN -->
+    <div id="loginForm">
+      <h2>Iniciar Sesión</h2>
+      <input type="email" id="loginEmail" placeholder="Correo">
+      <input type="password" id="loginPassword" placeholder="Contraseña">
+      <button onclick="login()">Ingresar</button>
+      <p class="toggle" onclick="toggleForms()">¿No tienes cuenta? Regístrate</p>
+    </div>
+
+    <!-- REGISTRO -->
+    <div id="registerForm" class="hidden">
+      <h2>Registrar Usuario</h2>
+      <input type="text" id="regNombre" placeholder="Nombre completo">
+      <input type="text" id="regSucursal" placeholder="Sucursal">
+      <input type="email" id="regEmail" placeholder="Correo">
+      <input type="password" id="regPassword" placeholder="Contraseña">
+      <select id="regRol">
+        <option value="">Seleccione rol</option>
+        <option value="admin">Admin</option>
+        <option value="gerente">Gerente</option>
+      </select>
+      <button onclick="register()">Registrar</button>
+      <p class="toggle" onclick="toggleForms()">¿Ya tienes cuenta? Inicia sesión</p>
+    </div>
+  </div>
+</body>
+</html>
